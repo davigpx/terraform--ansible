@@ -1,0 +1,93 @@
+---
+- hosts: terraform-ansible
+  gather_facts: true
+  become: false
+
+  vars:
+    web_port: 8080
+    web_server_user: ubuntu
+    app_name: "Aplicação Ansible"
+
+  tasks:
+    - name: Exibir informações do host
+      debug:
+        msg: "Configurando {{ inventory_hostname }} com {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Atualizar cache de pacotes
+      apt:
+        update_cache: yes
+      become: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Instalar busybox
+      apt:
+        name: busybox
+        state: present
+      become: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Criar diretório para aplicação web
+      file:
+        path: "/home/{{ web_server_user }}/web"
+        state: directory
+        owner: "{{ web_server_user }}"
+        group: "{{ web_server_user }}"
+        mode: '0755'
+
+    - name: Criar arquivo index.html com HTML estruturado
+      copy:
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>{{ app_name }}</title>
+              <style>
+                  body { font-family: Arial, sans-serif; margin: 50px; background-color: #f5f5f5; }
+                  h1 { color: #333; }
+                  .info { background-color: white; padding: 20px; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+              </style>
+          </head>
+          <body>
+              <h1>✓ {{ app_name }}</h1>
+              <div class="info">
+                  <p><strong>Host:</strong> {{ inventory_hostname }}</p>
+                  <p><strong>Sistema Operacional:</strong> {{ ansible_distribution }} {{ ansible_distribution_version }}</p>
+                  <p><strong>Porta:</strong> {{ web_port }}</p>
+              </div>
+          </body>
+          </html>
+        dest: "/home/{{ web_server_user }}/web/index.html"
+        owner: "{{ web_server_user }}"
+        group: "{{ web_server_user }}"
+        mode: '0644'
+
+    - name: Iniciar servidor web busybox
+      shell: |
+        pkill -f "busybox httpd" || true
+        cd /home/{{ web_server_user }}/web
+        nohup busybox httpd -f -p {{ web_port }} > /tmp/busybox_httpd.log 2>&1 &
+      args:
+        executable: /bin/bash
+      register: httpd_start
+      changed_when: true
+
+    - name: Aguardar servidor web estar pronto
+      wait_for:
+        host: "{{ inventory_hostname }}"
+        port: "{{ web_port }}"
+        delay: 2
+        timeout: 10
+
+    - name: Verificar se servidor web está respondendo
+      uri:
+        url: "http://{{ inventory_hostname }}:{{ web_port }}/index.html"
+        method: GET
+        status_code: 200
+      register: web_response
+      retries: 3
+      delay: 2
+
+    - name: Exibir resultado final
+      debug:
+        msg: "✓ Servidor web configurado com sucesso na porta {{ web_port }}"
+      
