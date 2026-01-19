@@ -40,6 +40,7 @@
           <!DOCTYPE html>
           <html>
           <head>
+           <meta charset="UTF-8">   
               <title>{{ app_name }}</title>
               <style>
                   body { font-family: Arial, sans-serif; margin: 50px; background-color: #f5f5f5; }
@@ -61,9 +62,20 @@
         group: "{{ web_server_user }}"
         mode: '0644'
 
+    - name: Parar servidor web anterior (se existir)
+      shell: "pkill -9 -f 'busybox httpd' || true"
+      args:
+        executable: /bin/bash
+      become: yes
+      ignore_errors: yes
+      changed_when: false
+
+    - name: Aguardar processo ser finalizado
+      pause:
+        seconds: 1
+
     - name: Iniciar servidor web busybox
       shell: |
-        pkill -f "busybox httpd" || true
         cd /home/{{ web_server_user }}/web
         nohup busybox httpd -f -p {{ web_port }} > /tmp/busybox_httpd.log 2>&1 &
       args:
