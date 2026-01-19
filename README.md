@@ -320,11 +320,6 @@ ansible-playbook playbook.yml -vvv -u ubuntu --private-key iac-davi.pem -i hosts
 
 ---
 
-## 👨‍💻 Autor
-
-Criado como parte do **Curso Terraform - Alura**
-
----
 
 ## 📝 Licença
 
