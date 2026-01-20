@@ -11,6 +11,10 @@ Automação completa para provisionar e configurar instâncias EC2 na AWS usando
 - [Variáveis](#variáveis)
 - [Outputs](#outputs)
 - [Estrutura Melhorada](#estrutura-melhorada)
+- [Segurança](#segurança)
+- [Troubleshooting](#troubleshooting)
+- [Comandos Úteis](#-comandos-úteis)
+- [Referências](#-referências)
 
 ---
 
@@ -272,18 +276,31 @@ terraform output -raw app_url
 
 ---
 
-## 🆘 Troubleshooting
+## 🔧 Troubleshooting
 
-### Erro: "AMI not found"
-```bash
-# Verificar AMI disponíveis
-aws ec2 describe-images \
-  --owners 099720109477 \
-  --region us-east-2 \
-  --query 'Images[].Name' | grep jammy
+### Status Atual ✅
+- ✅ Terraform funcionando corretamente
+- ✅ Instâncias EC2 provisionadas com sucesso
+- ✅ Playbook Ansible configurado e funcional
+- ✅ Servidor web (busybox) respondendo na porta 8080
+
+### Erro ao parar servidor anterior
+**Problema**: `pkill: killing pid XXXX failed: Operation not permitted` ou `rc: -9`
+
+**Solução aplicada**: Adicionado `become: yes` e `ignore_errors: yes` no playbook para:
+- Executar com privilégios sudo
+- Ignorar erros quando não há processo anterior
+- Adicionar pausa entre kill e reinicialização
+
+```yaml
+- name: Parar servidor web anterior (se existir)
+  shell: "pkill -9 -f 'busybox httpd' || true"
+  become: yes
+  ignore_errors: yes
+  changed_when: false
 ```
 
-### Erro: "Key pair not found"
+### Erro: "AMI not found"
 ```bash
 # Listar chaves SSH disponíveis
 aws ec2 describe-key-pairs --region us-east-2
@@ -312,7 +329,80 @@ ansible-playbook playbook.yml -vvv -u ubuntu --private-key iac-davi.pem -i hosts
 
 ---
 
-## 📚 Referências
+## �️ Comandos Úteis
+
+### Terraform
+```bash
+# Validar sintaxe
+terraform validate
+
+# Formatar código
+terraform fmt -recursive
+
+# Visualizar plano de execução
+terraform plan -out=tfplan
+
+# Aplicar com arquivo de plano
+terraform apply tfplan
+
+# Destruir com auto-aprovação
+terraform destroy -auto-approve
+
+# Listar recursos provisionados
+terraform state list
+
+# Ver detalhes de um recurso
+terraform state show aws_instance.app_server
+```
+
+### Ansible
+```bash
+# Testar conectividade com hosts
+ansible -i hosts.yml -u ubuntu terraform-ansible -m ping
+
+# Executar comando ad-hoc
+ansible -i hosts.yml -u ubuntu terraform-ansible -m shell -a "uptime"
+
+# Executar playbook em modo dry-run
+ansible-playbook playbook.yml --check -u ubuntu --private-key iac-davi.pem -i hosts.yml
+
+# Executar com debug verboso
+ansible-playbook playbook.yml -vvv -u ubuntu --private-key iac-davi.pem -i hosts.yml
+```
+
+### AWS CLI
+```bash
+# Listar instâncias em execução
+aws ec2 describe-instances --region us-east-2 --query 'Reservations[].Instances[].{ID:InstanceId,Type:InstanceType,IP:PublicIpAddress,State:State.Name}'
+
+# Parar instância
+aws ec2 stop-instances --instance-ids i-0123456789abcdef0 --region us-east-2
+
+# Iniciar instância
+aws ec2 start-instances --instance-ids i-0123456789abcdef0 --region us-east-2
+
+# Terminar instância
+aws ec2 terminate-instances --instance-ids i-0123456789abcdef0 --region us-east-2
+```
+
+### Acesso à Instância
+```bash
+# SSH simples
+ssh -i iac-davi.pem ubuntu@<IP_PUBLICO>
+
+# Acessar com X11 forwarding
+ssh -X -i iac-davi.pem ubuntu@<IP_PUBLICO>
+
+# Copiar arquivo do servidor
+scp -i iac-davi.pem ubuntu@<IP_PUBLICO>:/path/file ./local/
+
+# Copiar arquivo para servidor
+scp -i iac-davi.pem ./local/file ubuntu@<IP_PUBLICO>:/path/
+```
+
+---
+
+## �📚 Referências
 
 - [Documentação Terraform AWS](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)
 - [Documentação Ansible](https://docs.ansible.com/)
